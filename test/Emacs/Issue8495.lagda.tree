@@ -1,0 +1,22 @@
+This is some Mikan code:
+
+\agda{
+module Issue8495 where
+
+test : Type → Type
+test x = {!!}
+
+{- Some unbalanced brackets }}}}}}}}}} -}
+}
+
+A non-agda block:
+\p{
+  Blah blah blah
+}
+
+Goal outside of the Mikan code: {!!}
+
+\agda{
+bracket-test : {x : Type} → Type
+bracket-test {x = x} = {! ?!}
+}
