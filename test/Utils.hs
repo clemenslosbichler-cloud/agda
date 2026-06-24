@@ -189,6 +189,9 @@ hasWarning = T.isInfixOf "warning: -W[no]"
 getAgdaBin :: EnvVars -> FilePath
 getAgdaBin = getProg "agda"
 
+getEmacsBin :: EnvVars -> FilePath
+getEmacsBin = getProg "emacs"
+
 -- | Gets the program executable. If an environment variable
 -- YYY_BIN is defined (with yyy converted to upper case),
 -- the value of it is returned. Otherwise, the input value

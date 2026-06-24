@@ -1077,6 +1077,7 @@ executable agda-tests
       BuildSucceed.Tests
       Compiler.Tests
       CubicalSucceed.Tests
+      Emacs.Tests
       Fail.Tests
       Interaction.Simple.Tests
       Interactive.Tests

@@ -15,6 +15,7 @@ import qualified BuildFail.Tests
 import qualified BuildSucceed.Tests
 import qualified Compiler.Tests
 import qualified CubicalSucceed.Tests
+import qualified Emacs.Tests
 import qualified Fail.Tests
 import qualified Interaction.Simple.Tests
 import qualified Interactive.Tests
@@ -29,9 +30,12 @@ import           Utils
 main :: IO ()
 main = do
   -- Detect properties of Agda build
-  agdaBin <- getAgdaBin <$> getEnvironment
+  env <- getEnvironment
+  let agdaBin = getAgdaBin env
+  let emacsBin = getEmacsBin env
   agdaBinExists <- doesCommandExist agdaBin
   builtWithMakefile <- doesEnvContain "AGDA_BIN"
+  emacsBinExists <- doesCommandExist emacsBin
   builtWithFDebug <- wasAgdaCompiledWithFDebug
   skipNoExec <- doesEnvContain "AGDA_NO_EXEC"
   -- Warn/err about un-recommended builds
@@ -47,6 +51,11 @@ main = do
       , "@ The preferred way of running the tests is via the Makefile ('make test'). @"
       , "@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@"
       ]
+  when (not emacsBinExists) do
+    putStrLn $ unlines
+      [ "Could not find the emacs executable '" <> emacsBin <> "'"
+      , "Tests that rely on emacs will be skipped"
+      ]
   when (not builtWithFDebug) do
     putStrLn $ unlines
       [ "@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@"
@@ -60,6 +69,7 @@ main = do
         , if not builtWithMakefile then testsWithSystemDeps    else []
         , if not builtWithMakefile then makefileDependentTests else []
         , if skipNoExec            then execTestFilter else []
+        , if not emacsBinExists    then emacsDependentTests else []
         , alwaysDisabledTests
         ]
   -- Run tests
@@ -72,6 +82,7 @@ allTests = do
     sequence $
       -- N.B.: This list is written using (:) so that lines can be swapped easily:
       -- (The number denotes the order of the Makefile as of 2021-08-25.)
+      {-   -} sg Emacs.Tests.tests          :
       {- 2 -} sg BuildFail.Tests.tests   :
       {- 2 -} sg BuildSucceed.Tests.tests   :
       {- 1 -} sg Succeed.Tests.tests        :
@@ -119,6 +130,9 @@ testsWithSystemDeps = concat
   , LaTeXAndHTML.Tests.icuTests
   , Compiler.Tests.stdlibTestFilter
   ]
+
+emacsDependentTests :: [RegexFilter]
+emacsDependentTests = Emacs.Tests.emacsDependentTests
 
 -- | Some tests get extra setup through the @Makefile@.
 
