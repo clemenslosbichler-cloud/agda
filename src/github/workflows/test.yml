@@ -368,8 +368,12 @@ jobs:
       if: always() # run test even if a previous test failed
       run: make DONT_RUN_LATEX=Y latex-html-test
 
-    - name: "Testing the Emacs mode"
+    - name: "Compiling the Emacs mode"
       run: make testing-emacs-mode
+      if: always() # run test even if a previous test failed
+
+    - name: "Testing the Emacs mode"
+      run: make emacs-test
       if: always() # run test even if a previous test failed
 
     - name: "User manual (test)"

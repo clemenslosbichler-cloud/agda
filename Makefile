@@ -415,10 +415,11 @@ test : check-whitespace \
        test-suite-covers-warnings \
        user-manual-covers-options \
        user-manual-covers-warnings \
+       emacs-test \
        examples \
        std-lib-test \
        cubical-test \
-	   cubical-succeed \
+       cubical-succeed \
        interactive \
        latex-html-test \
        api-test \
@@ -536,6 +537,11 @@ interaction-custom :
 interactive :
 	@$(call decorate, "Suite of interactive tests", \
 		AGDA_BIN=$(AGDA_BIN) $(AGDA_TESTS_BIN) $(AGDA_TESTS_OPTIONS) --regex-include all/Interactive)
+
+.PHONY : emacs-test ##
+emacs-test :
+	@$(call decorate, "Testing the emacs mode", \
+		AGDA_BIN=$(AGDA_BIN) $(AGDA_TESTS_BIN) $(AGDA_TESTS_OPTIONS) --regex-include all/Emacs)
 
 .PHONY : examples ##
 examples :
@@ -684,7 +690,7 @@ test-suite-covers-errors :
 
 .PHONY : testing-emacs-mode ## Compile the emacs mode and run basic tests.
 testing-emacs-mode:
-	@$(call decorate, "Testing the Emacs mode", \
+	@$(call decorate, "Compiling the Emacs mode", \
 	  $(AGDA_BIN) --emacs-mode compile)
 
 .PHONY : doc-test ## Install and run doctest for the Agda library.

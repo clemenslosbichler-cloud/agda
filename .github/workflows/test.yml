@@ -170,8 +170,11 @@ jobs:
       name: Suite of tests for the LaTeX and HTML backends
       run: make DONT_RUN_LATEX=Y latex-html-test
     - if: always()
-      name: Testing the Emacs mode
+      name: Compiling the Emacs mode
       run: make testing-emacs-mode
+    - if: always()
+      name: Testing the Emacs mode
+      run: make emacs-test
     - if: always()
       name: User manual (test)
       run: make user-manual-test
