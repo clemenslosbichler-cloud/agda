@@ -10,24 +10,26 @@ import           Data.List                        (sort)
 import qualified Data.Set as Set
 
 import           System.Directory                 (getCurrentDirectory)
-import           System.FilePath                  ( (</>) )
+import           System.FilePath                  ( (</>), normalise )
 import qualified System.FilePath.Find             as Find
 
 import           Agda.Interaction.FindFile        (hasAgdaExtension, checkModuleName)
 import           Agda.Interaction.Imports         (TCWorkers, Source, MainInterface(..))
 import qualified Agda.Interaction.Imports         as Imp
-import           Agda.Interaction.Library         (pattern AgdaLibFile, _libIncludes, _libPragmas, getAgdaLibFile)
+import           Agda.Interaction.Library         (pattern AgdaLibFile, _libIncludes, _libPragmas
+                                                   , getAgdaLibFile, primitiveModules)
 import           Agda.Interaction.Options         (optOnlyScopeChecking)
 
 import           Agda.Syntax.Abstract.Name        (noModuleName)
 import           Agda.Syntax.Position             (beginningOfFile)
 
 import           Agda.TypeChecking.Monad
+import           Agda.TypeChecking.Monad.Base     (lensPrimitiveLibDir)
 import           Agda.TypeChecking.Pretty         (prettyTCM, text, vsep)
 import           Agda.TypeChecking.Pretty.Warning (getAllWarnings, tcWarningsToError)
 import           Agda.TypeChecking.Warnings       (pattern AllWarnings, classifyWarnings)
 
-import           Agda.Utils.FileName              (absolute)
+import           Agda.Utils.FileName              (absolute, filePath)
 import           Agda.Utils.Functor               ()
 import           Agda.Utils.IO.Directory          (findWithInfo)
 import           Agda.Utils.Monad                 (forM, forM_, unless, bracket_)
@@ -58,7 +60,7 @@ buildLibrary = do
   Imp.importPrimitiveModules
 
   -- Find all modules in the include paths of the library.
-  files <- sort . map Find.infoPath . concat <$> forM paths \ path -> do
+  files <- sort . map (normalise . Find.infoPath) . concat <$> forM paths \ path -> do
     liftIO $ findWithInfo (pure True) (hasAgdaExtension <$> Find.filePath) path
 
   -- Call the type-checker on all these modules.
@@ -67,21 +69,31 @@ buildLibrary = do
   opts <- commandLineOptions
   par <- Imp.wantsParallelChecking
 
+  libdirPrim <- filePath <$> useSession lensPrimitiveLibDir
+  let fullPrimPaths = map (libdirPrim </>) $ Set.toList primitiveModules
+
   checks <- forM files \ inputFile -> do
-    path :: AbsolutePath
-      <- liftIO (absolute inputFile)
-    sf :: SourceFile
-      <- srcFromPath path
-    src :: Source
-      <- Imp.parseSource sf
-    let
-      m :: TopLevelModuleName
-      m = Imp.srcModuleName src
-    setCurrentRange (beginningOfFile path) do
-      checkModuleName m (Imp.srcOrigin src) Nothing
-      withCurrentModule noModuleName
-           $ withTopLevelModule m
-           $ checkModule par m src
+    -- András, 2026-08-19: issue 8627: for some reason, checking
+    -- primitive modules in the following throws coinfectivity error,
+    -- but since they're already checked by importPrimitiveModules,
+    -- there's no point checking them anyway.
+    if elem inputFile fullPrimPaths then do
+      pure $ pure ()
+    else do
+      path :: AbsolutePath
+        <- liftIO (absolute inputFile)
+      sf :: SourceFile
+        <- srcFromPath path
+      src :: Source
+        <- Imp.parseSource sf
+      let
+        m :: TopLevelModuleName
+        m = Imp.srcModuleName src
+      setCurrentRange (beginningOfFile path) do
+        checkModuleName m (Imp.srcOrigin src) Nothing
+        withCurrentModule noModuleName
+             $ withTopLevelModule m
+             $ checkModule par m src
 
   sequence_ checks
   printAccumulatedWarnings
