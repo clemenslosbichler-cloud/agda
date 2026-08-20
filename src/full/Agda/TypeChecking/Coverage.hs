@@ -552,13 +552,13 @@ cover infermissing f cs sc@(SClause tel ps _ _ target) = updateRelevance $ do
           addContext tel $ reportSDoc "tc.cover.split.eta" 60 $ vcat
             [ "etaRecordSplits"
             , nest 2 $ vcat
-              [ "n   = " <+> text (show n)
+              [ "n   = " <+> pretty n
               , "scs = " <+> prettyTCM scs
               , "ps  = " <+> inTopContext (addContext tel $ prettyTCMPatternList $ fromSplitPatterns ps)
               ]
             ]
-          let trees' = zipWith (second . etaRecordSplits (unArg n) ps) trees scs
-              tree   = SplitAt n StrictSplit (trees' ++! trees_extra) -- TODO: Lazy?
+          trees' <- zipWithM (etaRecordSplits (unArg n) ps) trees scs
+          let tree   = SplitAt n StrictSplit (trees' ++! trees_extra) -- TODO: Lazy?
           -- Andreas, 2025-10-12: Debug printing to clarify the trees_extra situation.
           reportSDoc "tc.cover.cubical" 30 $ vcat $
             "trees:"           : map' pretty trees ++
@@ -675,15 +675,21 @@ cover infermissing f cs sc@(SClause tel ps _ _ target) = updateRelevance $ do
     addEtaSplits k (p:ps) t = case namedArg p of
       VarP  _ _     -> addEtaSplits (k + 1) ps t
       DotP  _ _     -> addEtaSplits (k + 1) ps t
-      ConP c cpi qs -> SplitAt (p $> k) LazySplit [(SplitCon (conName c) , addEtaSplits k (qs ++! ps) t)]
+      ConP c cpi qs ->
+        -- Jesper, 2026-08-18, issue #8638: propagate erasure to subpatterns
+        let qs' = map (mapQuantity $ composeQuantity $ getQuantity p) qs
+        in SplitAt (p $> k) LazySplit [(SplitCon (conName c) , addEtaSplits k (qs' ++! ps) t)]
       LitP{}        -> __IMPOSSIBLE__
       ProjP{}       -> __IMPOSSIBLE__
       DefP{}        -> __IMPOSSIBLE__ -- Andrea: maybe?
       IApplyP{}     -> addEtaSplits (k + 1) ps t
 
     etaRecordSplits :: Int -> [NamedArg SplitPattern]
-                    -> SplitTree -> SplitClause -> SplitTree
-    etaRecordSplits n ps t sc = addEtaSplits 0 (gatherEtaSplits n sc ps) t
+                    -> SplitTree -> (SplitTag, SplitClause) -> TCM (SplitTag, SplitTree)
+    etaRecordSplits n ps t (tag, sc) = do
+      let splitsTodo = gatherEtaSplits n sc ps
+      reportSDoc "tc.cover.split.eta" 60 $ "gatherEtaSplits result: " <+> pretty splitsTodo
+      return (tag, addEtaSplits 0 splitsTodo t)
 
 
 -- | Append a instance clause to the clauses of a function.
@@ -1453,10 +1459,10 @@ split' checkEmpty ind allowPartialCover inserttrailing
       reportSDoc "tc.cover.top" 60 $ vcat
         [ "TypeChecking.Coverage.split': split"
         , nest 2 $ vcat
-          [ "tel     =" <+> (text . show) tel
-          , "x       =" <+> (text . show) x
-          , "ps      =" <+> (text . show) ps
-          , "cps     =" <+> (text . show) cps
+          [ "tel     =" <+> pretty tel
+          , "x       =" <+> pretty x
+          , "ps      =" <+> pretty ps
+          , "cps     =" <+> pretty cps
           ]
         ]
 
